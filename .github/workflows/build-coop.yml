@@ -1,0 +1,52 @@
+name: Build CV3 coop (Windows)
+
+# Se ejecuta a mano: pestaña Actions > "Build CV3 coop (Windows)" > Run workflow
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+
+      - name: Instalar MinGW-w64 (compilador)
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: >-
+            mingw-w64-x86_64-gcc
+            mingw-w64-x86_64-make
+            patch
+            curl
+            tar
+            unzip
+
+      - name: Aplicar el parche coop
+        run: patch -p1 < coop.patch
+
+      - name: Descargar dependencias (SDL2 y dr_mp3)
+        run: bash tools/get_deps.sh
+
+      - name: Compilar
+        run: mingw32-make -j4 REFERENCE=0
+
+      - name: Preparar carpeta final
+        run: |
+          mkdir -p dist/cv3-coop/rom
+          cp build/cv3.exe dist/cv3-coop/
+          cp build/SDL2.dll dist/cv3-coop/
+          cp /mingw64/bin/libwinpthread-1.dll dist/cv3-coop/ || true
+          cp rom/README.txt dist/cv3-coop/rom/ || true
+          cp LICENSE THIRD_PARTY.md dist/cv3-coop/
+
+      - name: Subir el resultado
+        uses: actions/upload-artifact@v4
+        with:
+          name: cv3-coop-windows
+          path: dist/cv3-coop
